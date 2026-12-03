@@ -40,12 +40,12 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ---------- Editor ---------- */
-#editor{max-width:640px;margin:0 auto;height:100%;display:flex;flex-direction:column;gap:14px;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:14px}
+#editor{max-width:640px;margin:0 auto;height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:14px}
 .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 h1{margin:0;font-size:1.25rem;letter-spacing:-.01em;font-weight:700}
 .stats{font-family:var(--mono);font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 #script{
-  flex:1;min-height:0;width:100%;resize:none;border:1px solid var(--line);border-radius:12px;background:var(--surface);
+  flex:1;min-height:150px;width:100%;resize:none;border:1px solid var(--line);border-radius:12px;background:var(--surface);
   color:var(--fg);padding:14px;font:inherit;font-size:16px;line-height:1.55;
 }
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -66,16 +66,16 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 .hint{margin:0;font-size:.78rem;color:var(--muted)}
 
 /* ---------- Prompter ---------- */
-#prompter{position:fixed;inset:0;background:#000;z-index:20;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
-#stage{position:absolute;inset:0;overflow:hidden}
+#prompter{--gy:38vh;position:fixed;inset:0;background:#000;z-index:20;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;inset:0;overflow:hidden;z-index:1}
 #inner{
   position:absolute;left:0;right:0;top:0;will-change:transform;
-  padding:38vh max(22px,env(safe-area-inset-left,0px)) 70vh max(22px,env(safe-area-inset-right,0px));
+  padding:var(--gy) max(22px,env(safe-area-inset-left,0px)) 70vh max(22px,env(safe-area-inset-right,0px));
   font-weight:700;line-height:1.35;color:var(--txt);text-align:center;
 }
 #inner p{margin:0 0 .9em;overflow-wrap:anywhere}
 #inner.mirror{transform-origin:center}
-#guide{position:absolute;left:0;right:0;top:38vh;height:0;pointer-events:none;border-top:2px solid var(--accent);opacity:.55}
+#guide{z-index:3;position:absolute;left:0;right:0;top:var(--gy);height:0;pointer-events:none;border-top:2px solid var(--accent);opacity:.55}
 #guide::before,#guide::after{content:"";position:absolute;top:-7px;border:6px solid transparent}
 #guide::before{left:0;border-left-color:var(--accent);border-left-width:10px}
 #guide::after{right:0;border-right-color:var(--accent);border-right-width:10px}
@@ -99,6 +99,20 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 .cbtn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
 .cbtn.play{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;max-width:200px}
 .cbtn svg{width:20px;height:20px;fill:currentColor}
+#prompter.cam{--gy:14vh}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:0}
+#cam.front{transform:scaleX(-1)}
+#prompter.cam #stage{background:rgba(0,0,0,.3)}
+#prompter.cam .fadeTop,#prompter.cam .fadeBot{display:none}
+#prompter.cam #inner{text-shadow:0 2px 10px rgba(0,0,0,.95)}
+#recbar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.6);padding:6px 14px;border-radius:99px;font-family:var(--mono);font-size:.9rem;font-variant-numeric:tabular-nums}
+#recbar i{width:10px;height:10px;border-radius:50%;background:#ff4d4d;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+#msg{position:absolute;left:16px;right:16px;top:30%;z-index:9;background:rgba(0,0,0,.8);border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center;font-size:.95rem}
+#result{position:absolute;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#resVid{flex:1;min-height:0;width:100%;object-fit:contain;background:#000;border-radius:12px}
+#result .row .btn{flex:1}
+@media (prefers-reduced-motion:reduce){#recbar i{animation:none}}
 @media (max-height:430px){#controls{padding-top:6px;gap:6px}.sbtn{width:38px;height:38px}.cbtn{height:44px}}
 @media (prefers-reduced-motion:reduce){#controls{transition:none}}
 </style>
@@ -137,9 +151,17 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
         <button type="button" data-c="#8fe3b0" style="background:#8fe3b0" aria-label="Hijau" aria-pressed="false"></button>
       </div>
     </div>
+    <div class="opt wide">
+      <span class="lbl">Kamera dan rekam</span>
+      <div class="seg">
+        <button type="button" id="camOff" aria-pressed="true">Mati</button>
+        <button type="button" id="camUser" aria-pressed="false">Depan</button>
+        <button type="button" id="camEnv" aria-pressed="false">Belakang</button>
+      </div>
+    </div>
   </div>
 
-  <p class="hint">Pakai mode Dibalik jika layar dipantulkan lewat kaca teleprompter. Di iPhone, tambahkan ke Layar Utama lewat tombol Bagikan agar tampil tanpa bilah Safari.</p>
+  <p class="hint">Nyalakan kamera agar teks tampil di atas pratinjau kamera dan video terekam langsung di sini. Mode Dibalik hanya untuk kaca teleprompter. Di iPhone, tambahkan ke Layar Utama lewat tombol Bagikan.</p>
 
   <div class="actions">
     <button type="button" class="btn" id="clearBtn">Kosongkan</button>
@@ -148,11 +170,14 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 </main>
 
 <section id="prompter" hidden aria-label="Layar prompter">
+  <video id="cam" autoplay muted playsinline></video>
   <div id="progress"></div>
   <div id="stage"><div id="inner"></div></div>
   <div class="fadeTop"></div><div class="fadeBot"></div>
   <div id="guide"></div>
   <div id="count" hidden></div>
+  <div id="recbar" hidden><i></i><span id="recTime">0:00</span></div>
+  <div id="msg" hidden></div>
 
   <div id="controls">
     <div class="row">
@@ -172,18 +197,25 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
       <button type="button" class="cbtn" id="topBtn" aria-label="Kembali ke awal">Awal</button>
       <button type="button" class="cbtn play" id="playBtn">
         <svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4.5v15l13-7.5z"/></svg>
+        <svg viewBox="0 0 24 24" id="icoRec" hidden><circle cx="12" cy="12" r="7"/></svg>
         <svg viewBox="0 0 24 24" id="icoPause" hidden><path d="M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z"/></svg>
         <span id="playTxt">Putar</span>
       </button>
       <button type="button" class="cbtn" id="mirBtn" aria-pressed="false">Cermin</button>
     </div>
   </div>
+
+  <div id="result" hidden>
+    <video id="resVid" controls playsinline></video>
+    <div class="row"><button type="button" class="btn primary" id="shareBtn">Bagikan atau Simpan</button></div>
+    <div class="row"><button type="button" class="btn" id="againBtn">Rekam lagi</button><button type="button" class="btn" id="doneBtn">Selesai</button></div>
+  </div>
 </section>
 
 <script>
 (function(){
   var SAMPLE = "Halo semuanya, selamat datang kembali di channel saya.\n\nHari ini saya akan membahas tiga hal yang bisa langsung kamu praktikkan.\n\nPertama, siapkan naskah singkat. Kalimat pendek lebih mudah dibaca dan terdengar lebih natural.\n\nKedua, tatap lensa kamera, bukan layar. Taruh teks setinggi lensa supaya matamu tetap terlihat menatap penonton.\n\nKetiga, atur kecepatan scroll sesuai napasmu. Jangan terburu-buru, beri jeda di akhir kalimat.\n\nItu dia. Kalau video ini membantu, jangan lupa bagikan ke temanmu. Sampai jumpa!";
-  var S = {text:SAMPLE, speed:6, size:40, mirror:false, color:"#f1f0ea"};
+  var S = {text:SAMPLE, speed:6, size:40, mirror:false, color:"#f1f0ea", cam:"off"};
   var KEY = "prompter-saku-v1";
   try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); for (var k in S) if (o[k] !== undefined) S[k] = o[k]; } } catch(e){}
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -194,6 +226,8 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
       progress=$("progress"), countEl=$("count"), playBtn=$("playBtn");
 
   var pos=0, playing=false, last=0, raf=0, hideT=0, counting=null, wake=null;
+  var camStream=null, recorder=null, chunks=[], recording=false, discard=false, recT0=0, recTimer=0, resultUrl=null, resultFile=null, msgT=0;
+  var camEl=$("cam"), resultEl=$("result"), resVid=$("resVid");
   var PXS = 8; // piksel per detik untuk tiap level kecepatan
 
   /* ---------- Editor ---------- */
@@ -210,6 +244,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
     $("mirBtn").setAttribute("aria-pressed", S.mirror);
     document.querySelectorAll("#swatch button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.c===S.color); });
     $("spV").textContent=S.speed; $("szV").textContent=S.size;
+    $("camOff").setAttribute("aria-pressed", S.cam==="off"); $("camUser").setAttribute("aria-pressed", S.cam==="user"); $("camEnv").setAttribute("aria-pressed", S.cam==="environment");
   }
   script.value = S.text; updateStats(); syncEditor();
   script.addEventListener("input", function(){ S.text=script.value; updateStats(); save(); });
@@ -218,6 +253,9 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
   $("mirOn").onclick=function(){ S.mirror=true; syncEditor(); save(); };
   $("mirOff").onclick=function(){ S.mirror=false; syncEditor(); save(); };
   document.querySelectorAll("#swatch button").forEach(function(b){ b.onclick=function(){ S.color=b.dataset.c; syncEditor(); save(); }; });
+  $("camOff").onclick=function(){ S.cam="off"; syncEditor(); save(); };
+  $("camUser").onclick=function(){ S.cam="user"; syncEditor(); save(); };
+  $("camEnv").onclick=function(){ S.cam="environment"; syncEditor(); save(); };
   $("clearBtn").onclick=function(){ script.value=""; S.text=""; updateStats(); save(); script.focus(); };
 
   /* ---------- Prompter ---------- */
@@ -240,10 +278,74 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
     $("spV").textContent=S.speed; $("szV").textContent=S.size;
     $("mirBtn").setAttribute("aria-pressed", S.mirror);
   }
+  function updateBtn(){
+    var cam=!!camStream, txt;
+    if (counting) txt="Batal";
+    else if (cam) txt = recording ? "Stop" : "Rekam";
+    else txt = playing ? "Jeda" : "Putar";
+    $("playTxt").textContent=txt;
+    $("icoRec").hidden = !(cam && !counting && !recording);
+    $("icoPause").hidden = !((cam && recording) || (!cam && playing && !counting));
+    $("icoPlay").hidden = cam || playing || counting;
+    if (counting) { $("icoPlay").hidden=true; $("icoPause").hidden=true; $("icoRec").hidden=true; }
+  }
+  function notify(t){ var m=$("msg"); m.textContent=t; m.hidden=false; clearTimeout(msgT); msgT=setTimeout(function(){ m.hidden=true; },5000); }
+  function pickMime(){
+    var c=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+    for(var i=0;i<c.length;i++){ try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i]; }catch(e){} }
+    return "";
+  }
+  function startCam(){
+    if (S.cam==="off") return Promise.resolve(false);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ notify("Browser ini tidak mendukung rekam video."); return Promise.resolve(false); }
+    return navigator.mediaDevices.getUserMedia({video:{facingMode:S.cam}, audio:true}).then(function(st){
+      camStream=st; camEl.srcObject=st; camEl.classList.toggle("front", S.cam==="user");
+      prompter.classList.add("cam"); var pl=camEl.play(); if(pl&&pl.catch) pl.catch(function(){});
+      return true;
+    }).catch(function(){ notify("Kamera tidak bisa dibuka. Izinkan akses kamera dan mikrofon, lalu coba lagi."); return false; });
+  }
+  function stopCam(){
+    if(camStream){ camStream.getTracks().forEach(function(t){ t.stop(); }); camStream=null; }
+    camEl.srcObject=null; prompter.classList.remove("cam");
+  }
+  function startRec(){
+    var mime=pickMime(); chunks=[]; discard=false;
+    try{ recorder = new MediaRecorder(camStream, mime ? {mimeType:mime, videoBitsPerSecond:6000000} : {}); }
+    catch(e){ notify("Perekaman gagal dimulai."); return; }
+    recorder.ondataavailable=function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop=function(){ if(!discard) showResult(); };
+    recorder.start(1000);
+    recording=true; recT0=Date.now(); $("recbar").hidden=false; $("recTime").textContent="0:00";
+    recTimer=setInterval(function(){ var s=Math.floor((Date.now()-recT0)/1000); $("recTime").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); },500);
+    updateBtn();
+  }
+  function stopRec(drop){
+    discard=!!drop; clearInterval(recTimer); recording=false; $("recbar").hidden=true;
+    try{ if(recorder && recorder.state!=="inactive") recorder.stop(); }catch(e){}
+    setPlaying(false); updateBtn();
+  }
+  function showResult(){
+    var type=(recorder&&recorder.mimeType)||"video/mp4";
+    var blob=new Blob(chunks,{type:type});
+    var ext = type.indexOf("mp4")>-1 ? "mp4" : "webm";
+    resultFile=new File([blob],"prompter-"+Date.now()+"."+ext,{type:type});
+    resultUrl=URL.createObjectURL(blob);
+    resVid.src=resultUrl; resultEl.hidden=false;
+  }
+  function hideResult(){
+    resultEl.hidden=true; resVid.pause(); resVid.removeAttribute("src"); resVid.load();
+    if(resultUrl){ URL.revokeObjectURL(resultUrl); resultUrl=null; } resultFile=null;
+  }
+  $("shareBtn").onclick=function(){
+    if(!resultFile) return;
+    if(navigator.canShare && navigator.canShare({files:[resultFile]})){ navigator.share({files:[resultFile]}).catch(function(){}); return; }
+    var a=document.createElement("a"); a.href=resultUrl; a.download=resultFile.name; document.body.appendChild(a); a.click(); a.remove();
+  };
+  $("againBtn").onclick=function(){ hideResult(); pos=0; apply(); showControls(); };
+  $("doneBtn").onclick=function(){ hideResult(); close(); };
+  function afterCount(){ if(camStream) startRec(); setPlaying(true); }
   function setPlaying(v){
-    playing=v;
-    $("icoPlay").hidden=v; $("icoPause").hidden=!v;
-    $("playTxt").textContent = v ? "Jeda" : "Putar";
+    playing=v; updateBtn();
     if (v){ last=performance.now(); cancelAnimationFrame(raf); raf=requestAnimationFrame(tick); lockScreen(); scheduleHide(); }
     else { cancelAnimationFrame(raf); showControls(); releaseScreen(); }
   }
@@ -258,18 +360,19 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
   function startCountdown(){
     if (counting) return;
     var n=3; countEl.hidden=false; countEl.textContent=n;
-    $("playTxt").textContent="Batal";
     counting=setInterval(function(){
       n--;
-      if(n<=0){ cancelCount(); setPlaying(true); } else countEl.textContent=n;
+      if(n<=0){ cancelCount(); afterCount(); } else countEl.textContent=n;
     },800);
+    updateBtn();
   }
   function cancelCount(){
     if(counting){ clearInterval(counting); counting=null; }
-    countEl.hidden=true; if(!playing) $("playTxt").textContent="Putar";
+    countEl.hidden=true; updateBtn();
   }
   function toggle(){
     if (counting){ cancelCount(); return; }
+    if (camStream){ if (recording) stopRec(); else startCountdown(); return; }
     if (playing){ setPlaying(false); return; }
     if (pos<=1) startCountdown(); else setPlaying(true);
   }
@@ -284,10 +387,11 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 
   function open(){
     build(); style(); prompter.hidden=false; document.getElementById("editor").hidden=true;
-    pos=0; apply(); showControls();
+    pos=0; apply(); showControls(); updateBtn();
+    startCam().then(function(ok){ if(ok){ build(); style(); pos=0; apply(); updateBtn(); } });
   }
   function close(){
-    cancelCount(); setPlaying(false); prompter.hidden=true; document.getElementById("editor").hidden=false;
+    cancelCount(); if(recording) stopRec(true); setPlaying(false); hideResult(); stopCam(); $("msg").hidden=true; prompter.hidden=true; document.getElementById("editor").hidden=false;
     syncEditor();
   }
   function changeSize(d){
@@ -320,7 +424,8 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
   function end(){
     if(!down) return; down=false;
     if(!moved){
-      if(playing || counting){ toggle(); }
+      if(camStream){ if(counting) toggle(); else if(recording) setPlaying(!playing); else showControls(); }
+      else if(playing || counting){ toggle(); }
       else if(controls.classList.contains("off")){ showControls(); }
       else toggle();
     } else if(playing) scheduleHide();
