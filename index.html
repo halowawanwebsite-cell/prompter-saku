@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prompter Saku</title>
+<meta name="description" content="Teleprompter offline untuk iPhone dan Android.">
+<meta name="theme-color" content="#0e100f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prompter">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+/* Layout: satu layar editor, satu layar prompter penuh. Gelap permanen, aksen amber seperti lampu studio. */
+:root{
+  --bg:#0e100f;
+  --surface:#171a18;
+  --line:#2a2f2c;
+  --fg:#f1f0ea;
+  --muted:#8d948f;
+  --accent:#f5b942;
+  --accent-ink:#1a1204;
+  --txt:#f1f0ea;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.45;
+  margin:0;padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-text-size-adjust:100%;overscroll-behavior:none;
+}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Editor ---------- */
+#editor{max-width:640px;margin:0 auto;height:100%;display:flex;flex-direction:column;gap:14px;padding-top:max(14px,env(safe-area-inset-top,0px));padding-bottom:14px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:1.25rem;letter-spacing:-.01em;font-weight:700}
+.stats{font-family:var(--mono);font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+#script{
+  flex:1;min-height:0;width:100%;resize:none;border:1px solid var(--line);border-radius:12px;background:var(--surface);
+  color:var(--fg);padding:14px;font:inherit;font-size:16px;line-height:1.55;
+}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.opt.wide{grid-column:1/-1}
+.opt label,.opt .lbl{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between}
+.opt output{font-family:var(--mono);color:var(--fg);letter-spacing:0;text-transform:none}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:transparent}
+.seg button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.swatch{display:flex;gap:10px}
+.swatch button{width:40px;height:40px;border-radius:50%;border:2px solid var(--line);padding:0}
+.swatch button[aria-pressed=true]{border-color:var(--fg);box-shadow:0 0 0 2px var(--bg) inset}
+.actions{display:flex;gap:10px;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.btn{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--surface);padding:0 18px;font-weight:600}
+.btn.primary{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-size:1.05rem}
+.hint{margin:0;font-size:.78rem;color:var(--muted)}
+
+/* ---------- Prompter ---------- */
+#prompter{position:fixed;inset:0;background:#000;z-index:20;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage{position:absolute;inset:0;overflow:hidden}
+#inner{
+  position:absolute;left:0;right:0;top:0;will-change:transform;
+  padding:38vh max(22px,env(safe-area-inset-left,0px)) 70vh max(22px,env(safe-area-inset-right,0px));
+  font-weight:700;line-height:1.35;color:var(--txt);text-align:center;
+}
+#inner p{margin:0 0 .9em;overflow-wrap:anywhere}
+#inner.mirror{transform-origin:center}
+#guide{position:absolute;left:0;right:0;top:38vh;height:0;pointer-events:none;border-top:2px solid var(--accent);opacity:.55}
+#guide::before,#guide::after{content:"";position:absolute;top:-7px;border:6px solid transparent}
+#guide::before{left:0;border-left-color:var(--accent);border-left-width:10px}
+#guide::after{right:0;border-right-color:var(--accent);border-right-width:10px}
+.fadeTop,.fadeBot{position:absolute;left:0;right:0;pointer-events:none;z-index:2}
+.fadeTop{top:0;height:24vh;background:linear-gradient(#000,transparent)}
+.fadeBot{bottom:0;height:26vh;background:linear-gradient(transparent,#000)}
+#progress{position:absolute;left:0;top:0;height:3px;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0);z-index:5;margin-top:env(safe-area-inset-top,0px)}
+#count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30vmin;font-weight:800;color:var(--accent);z-index:6;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 0 40px #000}
+#controls{
+  position:absolute;left:0;right:0;bottom:0;z-index:8;background:rgba(14,16,15,.92);border-top:1px solid var(--line);
+  padding:10px max(14px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:10px;transition:opacity .25s,transform .25s;touch-action:manipulation;
+}
+#controls.off{opacity:0;transform:translateY(12px);pointer-events:none}
+.row{display:flex;gap:10px;align-items:center;justify-content:center}
+.stepper{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;min-width:0}
+.stepper span{font-size:.7rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;line-height:1.15}
+.stepper b{display:block;font-family:var(--mono);font-size:1rem;color:var(--fg);letter-spacing:0;font-variant-numeric:tabular-nums}
+.sbtn{width:44px;height:44px;border-radius:10px;border:0;background:#222724;font-size:1.4rem;line-height:1;flex:none}
+.cbtn{height:52px;min-width:52px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-weight:600;font-size:.9rem}
+.cbtn[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.cbtn.play{flex:1;background:var(--accent);color:var(--accent-ink);border-color:var(--accent);display:flex;align-items:center;justify-content:center;gap:8px;font-size:1.05rem;max-width:200px}
+.cbtn svg{width:20px;height:20px;fill:currentColor}
+@media (max-height:430px){#controls{padding-top:6px;gap:6px}.sbtn{width:38px;height:38px}.cbtn{height:44px}}
+@media (prefers-reduced-motion:reduce){#controls{transition:none}}
+</style>
+</head>
+<body>
+
+<main id="editor">
+  <div class="top">
+    <h1>Prompter Saku</h1>
+    <span class="stats" id="stats">0 kata · 0:00</span>
+  </div>
+
+  <textarea id="script" placeholder="Tempel atau ketik naskah di sini" spellcheck="false" autocapitalize="sentences"></textarea>
+
+  <div class="opts">
+    <div class="opt">
+      <label for="speedE">Kecepatan <output id="speedEV">6</output></label>
+      <input type="range" id="speedE" min="1" max="20" step="1" value="6">
+    </div>
+    <div class="opt">
+      <label for="sizeE">Ukuran huruf <output id="sizeEV">40</output></label>
+      <input type="range" id="sizeE" min="20" max="90" step="2" value="40">
+    </div>
+    <div class="opt">
+      <span class="lbl">Cermin</span>
+      <div class="seg">
+        <button type="button" id="mirOff" aria-pressed="true">Normal</button>
+        <button type="button" id="mirOn" aria-pressed="false">Dibalik</button>
+      </div>
+    </div>
+    <div class="opt">
+      <span class="lbl">Warna teks</span>
+      <div class="swatch" id="swatch">
+        <button type="button" data-c="#f1f0ea" style="background:#f1f0ea" aria-label="Putih" aria-pressed="true"></button>
+        <button type="button" data-c="#f5d36b" style="background:#f5d36b" aria-label="Kuning" aria-pressed="false"></button>
+        <button type="button" data-c="#8fe3b0" style="background:#8fe3b0" aria-label="Hijau" aria-pressed="false"></button>
+      </div>
+    </div>
+  </div>
+
+  <p class="hint">Pakai mode Dibalik jika layar dipantulkan lewat kaca teleprompter. Di iPhone, tambahkan ke Layar Utama lewat tombol Bagikan agar tampil tanpa bilah Safari.</p>
+
+  <div class="actions">
+    <button type="button" class="btn" id="clearBtn">Kosongkan</button>
+    <button type="button" class="btn primary" id="startBtn">Mulai Prompter</button>
+  </div>
+</main>
+
+<section id="prompter" hidden aria-label="Layar prompter">
+  <div id="progress"></div>
+  <div id="stage"><div id="inner"></div></div>
+  <div class="fadeTop"></div><div class="fadeBot"></div>
+  <div id="guide"></div>
+  <div id="count" hidden></div>
+
+  <div id="controls">
+    <div class="row">
+      <div class="stepper">
+        <button type="button" class="sbtn" id="spDn" aria-label="Pelankan">−</button>
+        <span>Kecepatan<b id="spV">6</b></span>
+        <button type="button" class="sbtn" id="spUp" aria-label="Cepatkan">+</button>
+      </div>
+      <div class="stepper">
+        <button type="button" class="sbtn" id="szDn" aria-label="Kecilkan huruf">−</button>
+        <span>Huruf<b id="szV">40</b></span>
+        <button type="button" class="sbtn" id="szUp" aria-label="Besarkan huruf">+</button>
+      </div>
+    </div>
+    <div class="row">
+      <button type="button" class="cbtn" id="editBtn">Edit</button>
+      <button type="button" class="cbtn" id="topBtn" aria-label="Kembali ke awal">Awal</button>
+      <button type="button" class="cbtn play" id="playBtn">
+        <svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4.5v15l13-7.5z"/></svg>
+        <svg viewBox="0 0 24 24" id="icoPause" hidden><path d="M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z"/></svg>
+        <span id="playTxt">Putar</span>
+      </button>
+      <button type="button" class="cbtn" id="mirBtn" aria-pressed="false">Cermin</button>
+    </div>
+  </div>
+</section>
+
+<script>
+(function(){
+  var SAMPLE = "Halo semuanya, selamat datang kembali di channel saya.\n\nHari ini saya akan membahas tiga hal yang bisa langsung kamu praktikkan.\n\nPertama, siapkan naskah singkat. Kalimat pendek lebih mudah dibaca dan terdengar lebih natural.\n\nKedua, tatap lensa kamera, bukan layar. Taruh teks setinggi lensa supaya matamu tetap terlihat menatap penonton.\n\nKetiga, atur kecepatan scroll sesuai napasmu. Jangan terburu-buru, beri jeda di akhir kalimat.\n\nItu dia. Kalau video ini membantu, jangan lupa bagikan ke temanmu. Sampai jumpa!";
+  var S = {text:SAMPLE, speed:6, size:40, mirror:false, color:"#f1f0ea"};
+  var KEY = "prompter-saku-v1";
+  try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); for (var k in S) if (o[k] !== undefined) S[k] = o[k]; } } catch(e){}
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+
+  var $ = function(id){ return document.getElementById(id); };
+  var script=$("script"), stats=$("stats"), speedE=$("speedE"), sizeE=$("sizeE");
+  var prompter=$("prompter"), stage=$("stage"), inner=$("inner"), controls=$("controls"),
+      progress=$("progress"), countEl=$("count"), playBtn=$("playBtn");
+
+  var pos=0, playing=false, last=0, raf=0, hideT=0, counting=null, wake=null;
+  var PXS = 8; // piksel per detik untuk tiap level kecepatan
+
+  /* ---------- Editor ---------- */
+  function updateStats(){
+    var t = script.value.trim();
+    var words = t ? t.split(/\s+/).length : 0;
+    var secs = Math.round(words / 140 * 60); // ~140 kata per menit
+    stats.textContent = words + " kata · " + Math.floor(secs/60) + ":" + String(secs%60).padStart(2,"0");
+  }
+  function syncEditor(){
+    speedE.value=S.speed; sizeE.value=S.size;
+    $("speedEV").textContent=S.speed; $("sizeEV").textContent=S.size;
+    $("mirOn").setAttribute("aria-pressed", S.mirror); $("mirOff").setAttribute("aria-pressed", !S.mirror);
+    $("mirBtn").setAttribute("aria-pressed", S.mirror);
+    document.querySelectorAll("#swatch button").forEach(function(b){ b.setAttribute("aria-pressed", b.dataset.c===S.color); });
+    $("spV").textContent=S.speed; $("szV").textContent=S.size;
+  }
+  script.value = S.text; updateStats(); syncEditor();
+  script.addEventListener("input", function(){ S.text=script.value; updateStats(); save(); });
+  speedE.addEventListener("input", function(){ S.speed=+speedE.value; syncEditor(); save(); });
+  sizeE.addEventListener("input", function(){ S.size=+sizeE.value; syncEditor(); save(); });
+  $("mirOn").onclick=function(){ S.mirror=true; syncEditor(); save(); };
+  $("mirOff").onclick=function(){ S.mirror=false; syncEditor(); save(); };
+  document.querySelectorAll("#swatch button").forEach(function(b){ b.onclick=function(){ S.color=b.dataset.c; syncEditor(); save(); }; });
+  $("clearBtn").onclick=function(){ script.value=""; S.text=""; updateStats(); save(); script.focus(); };
+
+  /* ---------- Prompter ---------- */
+  function build(){
+    inner.textContent="";
+    var parts = (S.text||"").split(/\n+/).filter(function(s){ return s.trim(); });
+    if (!parts.length) parts=["Naskah kosong. Tekan Edit untuk menulis."];
+    parts.forEach(function(s){ var p=document.createElement("p"); p.textContent=s; inner.appendChild(p); });
+  }
+  function maxPos(){ return Math.max(0, inner.offsetHeight - stage.clientHeight); }
+  function apply(){
+    inner.style.transform = "translate3d(0," + (-pos).toFixed(2) + "px,0)" + (S.mirror ? " scaleX(-1)" : "");
+    var m = maxPos();
+    progress.style.transform = "scaleX(" + (m ? Math.min(1, pos/m) : 0) + ")";
+  }
+  function style(){
+    inner.style.fontSize = S.size + "px";
+    inner.style.setProperty("--txt", S.color);
+    inner.style.color = S.color;
+    $("spV").textContent=S.speed; $("szV").textContent=S.size;
+    $("mirBtn").setAttribute("aria-pressed", S.mirror);
+  }
+  function setPlaying(v){
+    playing=v;
+    $("icoPlay").hidden=v; $("icoPause").hidden=!v;
+    $("playTxt").textContent = v ? "Jeda" : "Putar";
+    if (v){ last=performance.now(); cancelAnimationFrame(raf); raf=requestAnimationFrame(tick); lockScreen(); scheduleHide(); }
+    else { cancelAnimationFrame(raf); showControls(); releaseScreen(); }
+  }
+  function tick(t){
+    if(!playing) return;
+    var dt=Math.min(0.1,(t-last)/1000); last=t;
+    pos += S.speed*PXS*dt;
+    var m=maxPos();
+    if (pos>=m){ pos=m; apply(); setPlaying(false); return; }
+    apply(); raf=requestAnimationFrame(tick);
+  }
+  function startCountdown(){
+    if (counting) return;
+    var n=3; countEl.hidden=false; countEl.textContent=n;
+    $("playTxt").textContent="Batal";
+    counting=setInterval(function(){
+      n--;
+      if(n<=0){ cancelCount(); setPlaying(true); } else countEl.textContent=n;
+    },800);
+  }
+  function cancelCount(){
+    if(counting){ clearInterval(counting); counting=null; }
+    countEl.hidden=true; if(!playing) $("playTxt").textContent="Putar";
+  }
+  function toggle(){
+    if (counting){ cancelCount(); return; }
+    if (playing){ setPlaying(false); return; }
+    if (pos<=1) startCountdown(); else setPlaying(true);
+  }
+  function showControls(){ controls.classList.remove("off"); clearTimeout(hideT); }
+  function scheduleHide(){ clearTimeout(hideT); hideT=setTimeout(function(){ if(playing) controls.classList.add("off"); },2800); }
+
+  function lockScreen(){
+    try{ if(navigator.wakeLock && !wake){ navigator.wakeLock.request("screen").then(function(w){ wake=w; w.addEventListener("release",function(){wake=null;}); }).catch(function(){}); } }catch(e){}
+  }
+  function releaseScreen(){ try{ if(wake){ wake.release(); wake=null; } }catch(e){} }
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState==="visible" && playing) lockScreen(); });
+
+  function open(){
+    build(); style(); prompter.hidden=false; document.getElementById("editor").hidden=true;
+    pos=0; apply(); showControls();
+  }
+  function close(){
+    cancelCount(); setPlaying(false); prompter.hidden=true; document.getElementById("editor").hidden=false;
+    syncEditor();
+  }
+  function changeSize(d){
+    var m=maxPos(), r=m?pos/m:0;
+    S.size=Math.max(20,Math.min(90,S.size+d)); style(); save();
+    pos=r*maxPos(); apply();
+  }
+  function changeSpeed(d){ S.speed=Math.max(1,Math.min(20,S.speed+d)); style(); save(); }
+
+  $("startBtn").onclick=open;
+  $("editBtn").onclick=close;
+  playBtn.onclick=function(e){ e.stopPropagation(); toggle(); };
+  $("topBtn").onclick=function(){ pos=0; apply(); };
+  $("mirBtn").onclick=function(){ S.mirror=!S.mirror; style(); apply(); save(); };
+  $("spDn").onclick=function(){ changeSpeed(-1); };
+  $("spUp").onclick=function(){ changeSpeed(1); };
+  $("szDn").onclick=function(){ changeSize(-2); };
+  $("szUp").onclick=function(){ changeSize(2); };
+  controls.addEventListener("pointerdown", function(e){ e.stopPropagation(); if(playing) scheduleHide(); });
+
+  /* Ketuk layar = putar/jeda. Geser = gulir manual. */
+  var down=false, moved=false, y0=0, p0=0;
+  stage.addEventListener("pointerdown", function(e){ down=true; moved=false; y0=e.clientY; p0=pos; try{stage.setPointerCapture(e.pointerId);}catch(_){} });
+  stage.addEventListener("pointermove", function(e){
+    if(!down) return;
+    var dy=e.clientY-y0;
+    if(!moved && Math.abs(dy)>8) moved=true;
+    if(moved){ pos=Math.max(0,Math.min(maxPos(),p0-dy)); apply(); }
+  });
+  function end(){
+    if(!down) return; down=false;
+    if(!moved){
+      if(playing || counting){ toggle(); }
+      else if(controls.classList.contains("off")){ showControls(); }
+      else toggle();
+    } else if(playing) scheduleHide();
+  }
+  stage.addEventListener("pointerup", end);
+  stage.addEventListener("pointercancel", function(){ down=false; });
+  stage.addEventListener("wheel", function(e){ e.preventDefault(); pos=Math.max(0,Math.min(maxPos(),pos+e.deltaY)); apply(); },{passive:false});
+  window.addEventListener("resize", function(){ if(!prompter.hidden) apply(); });
+  window.addEventListener("keydown", function(e){
+    if(prompter.hidden) return;
+    if(e.code==="Space"){ e.preventDefault(); toggle(); }
+    else if(e.key==="ArrowUp"){ changeSpeed(1); }
+    else if(e.key==="ArrowDown"){ changeSpeed(-1); }
+    else if(e.key==="Escape"){ close(); }
+  });
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
+</script>
+</body>
+</html>
