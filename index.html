@@ -112,6 +112,10 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 #result{position:absolute;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;gap:12px;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #resVid{flex:1;min-height:0;width:100%;object-fit:contain;background:#000;border-radius:12px}
 #result .row .btn{flex:1}
+#micRow{align-items:center}
+#micSel{flex:1.5;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:inherit;font-size:16px;padding:0 10px}
+#meter{flex:1;height:8px;background:#222724;border-radius:4px;overflow:hidden}
+#meter i{display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
 @media (prefers-reduced-motion:reduce){#recbar i{animation:none}}
 @media (max-height:430px){#controls{padding-top:6px;gap:6px}.sbtn{width:38px;height:38px}.cbtn{height:44px}}
 @media (prefers-reduced-motion:reduce){#controls{transition:none}}
@@ -180,6 +184,10 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
   <div id="msg" hidden></div>
 
   <div id="controls">
+    <div class="row" id="micRow" hidden>
+      <select id="micSel" aria-label="Pilih mikrofon"></select>
+      <div id="meter" aria-label="Level suara"><i></i></div>
+    </div>
     <div class="row">
       <div class="stepper">
         <button type="button" class="sbtn" id="spDn" aria-label="Pelankan">−</button>
@@ -215,7 +223,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 <script>
 (function(){
   var SAMPLE = "Halo semuanya, selamat datang kembali di channel saya.\n\nHari ini saya akan membahas tiga hal yang bisa langsung kamu praktikkan.\n\nPertama, siapkan naskah singkat. Kalimat pendek lebih mudah dibaca dan terdengar lebih natural.\n\nKedua, tatap lensa kamera, bukan layar. Taruh teks setinggi lensa supaya matamu tetap terlihat menatap penonton.\n\nKetiga, atur kecepatan scroll sesuai napasmu. Jangan terburu-buru, beri jeda di akhir kalimat.\n\nItu dia. Kalau video ini membantu, jangan lupa bagikan ke temanmu. Sampai jumpa!";
-  var S = {text:SAMPLE, speed:6, size:40, mirror:false, color:"#f1f0ea", cam:"off"};
+  var S = {text:SAMPLE, speed:6, size:40, mirror:false, color:"#f1f0ea", cam:"off", mic:""};
   var KEY = "prompter-saku-v1";
   try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); for (var k in S) if (o[k] !== undefined) S[k] = o[k]; } } catch(e){}
   function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
@@ -295,16 +303,54 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
     for(var i=0;i<c.length;i++){ try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported(c[i])) return c[i]; }catch(e){} }
     return "";
   }
+  function audioC(id){ var a={echoCancellation:false,noiseSuppression:false,autoGainControl:false}; if(id) a.deviceId={exact:id}; return a; }
+  function getStream(id){ return navigator.mediaDevices.getUserMedia({video:{facingMode:S.cam}, audio:audioC(id)}); }
   function startCam(){
     if (S.cam==="off") return Promise.resolve(false);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ notify("Browser ini tidak mendukung rekam video."); return Promise.resolve(false); }
-    return navigator.mediaDevices.getUserMedia({video:{facingMode:S.cam}, audio:true}).then(function(st){
+    return getStream(S.mic).catch(function(e){ if(S.mic){ S.mic=""; save(); return getStream(""); } throw e; }).then(function(st){
       camStream=st; camEl.srcObject=st; camEl.classList.toggle("front", S.cam==="user");
       prompter.classList.add("cam"); var pl=camEl.play(); if(pl&&pl.catch) pl.catch(function(){});
+      listMics(); startMeter();
       return true;
     }).catch(function(){ notify("Kamera tidak bisa dibuka. Izinkan akses kamera dan mikrofon, lalu coba lagi."); return false; });
   }
+  function listMics(){
+    if(!camStream) return;
+    navigator.mediaDevices.enumerateDevices().then(function(ds){
+      var sel=$("micSel"), tr=camStream.getAudioTracks()[0], cur=tr&&tr.getSettings&&tr.getSettings().deviceId;
+      var mics=ds.filter(function(d){ return d.kind==="audioinput"; });
+      sel.textContent="";
+      mics.forEach(function(d,i){ var o=document.createElement("option"); o.value=d.deviceId; o.textContent=d.label||("Mikrofon "+(i+1)); if(d.deviceId===cur) o.selected=true; sel.appendChild(o); });
+      $("micRow").hidden=!mics.length;
+    }).catch(function(){});
+  }
+  var actx=null, meterRaf=0;
+  function startMeter(){
+    stopMeter();
+    try{
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC||!camStream||!camStream.getAudioTracks().length) return;
+      actx=new AC(); if(actx.resume) actx.resume();
+      var src=actx.createMediaStreamSource(new MediaStream(camStream.getAudioTracks()));
+      var an=actx.createAnalyser(); an.fftSize=512; src.connect(an);
+      var buf=new Uint8Array(an.fftSize), bar=$("meter").firstElementChild;
+      (function loop(){
+        an.getByteTimeDomainData(buf); var m=0;
+        for(var i=0;i<buf.length;i++){ var v=Math.abs(buf[i]-128)/128; if(v>m) m=v; }
+        bar.style.transform="scaleX("+Math.min(1,m*2.2)+")"; meterRaf=requestAnimationFrame(loop);
+      })();
+    }catch(e){}
+  }
+  function stopMeter(){ cancelAnimationFrame(meterRaf); if(actx){ try{ actx.close(); }catch(e){} actx=null; } }
+  $("micSel").onchange=function(){
+    if(recording||counting){ listMics(); return; }
+    S.mic=this.value; save(); stopCam();
+    startCam().then(function(ok){ if(ok){ style(); apply(); updateBtn(); } });
+  };
+  if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", listMics);
   function stopCam(){
+    stopMeter();
     if(camStream){ camStream.getTracks().forEach(function(t){ t.stop(); }); camStream=null; }
     camEl.srcObject=null; prompter.classList.remove("cam");
   }

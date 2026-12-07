@@ -1,4 +1,4 @@
-const CACHE = "prompter-saku-v2";
+const CACHE = "prompter-saku-v3";
 const ASSETS = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {
