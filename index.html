@@ -165,7 +165,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
     </div>
   </div>
 
-  <p class="hint">Nyalakan kamera agar teks tampil di atas pratinjau kamera dan video terekam langsung di sini. Mode Dibalik hanya untuk kaca teleprompter. Di iPhone, tambahkan ke Layar Utama lewat tombol Bagikan. Versi 4.</p>
+  <p class="hint">Nyalakan kamera agar teks tampil di atas pratinjau kamera dan video terekam langsung di sini. Mode Dibalik hanya untuk kaca teleprompter. Di iPhone, tambahkan ke Layar Utama lewat tombol Bagikan. Versi 5.</p>
 
   <div class="actions">
     <button type="button" class="btn" id="clearBtn">Kosongkan</button>
@@ -305,13 +305,22 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
     return "";
   }
   function audioC(id){ var a={echoCancellation:false,noiseSuppression:false,autoGainControl:false}; if(id) a.deviceId={exact:id}; return a; }
-  function getStream(id){ return navigator.mediaDevices.getUserMedia({video:{facingMode:S.cam}, audio:audioC(id)}); }
+  function openAudio(id){ return navigator.mediaDevices.getUserMedia({audio:audioC(id)}); }
+  function openVideo(){ return navigator.mediaDevices.getUserMedia({video:{facingMode:S.cam}}); }
   function startCam(){
     if (S.cam==="off") return Promise.resolve(false);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder){ notify("Browser ini tidak mendukung rekam video."); return Promise.resolve(false); }
-    return getStream(S.mic).catch(function(e){ if(S.mic){ S.mic=""; save(); return getStream(""); } throw e; }).then(function(st){
+    var want=S.mic;
+    return openAudio(want).catch(function(e){
+      if(want){ notify("iPhone menolak mikrofon itu ("+((e&&e.name)||"error")+"). Memakai mic bawaan."); S.mic=""; save(); return openAudio(""); }
+      throw e;
+    }).then(function(a){
+      return openVideo().then(function(v){ return new MediaStream(v.getVideoTracks().concat(a.getAudioTracks())); });
+    }).then(function(st){
       camStream=st; camEl.srcObject=st; camEl.classList.toggle("front", S.cam==="user");
       prompter.classList.add("cam"); var pl=camEl.play(); if(pl&&pl.catch) pl.catch(function(){});
+      var tr=st.getAudioTracks()[0], got=tr&&tr.getSettings&&tr.getSettings().deviceId;
+      if(want && S.mic===want && got && got!==want) notify("iPhone tetap memakai mic lain: "+(tr.label||"bawaan")+". Cabut dan colok ulang mic USB, lalu coba lagi.");
       listMics(); startMeter();
       return true;
     }).catch(function(){ notify("Kamera tidak bisa dibuka. Izinkan akses kamera dan mikrofon, lalu coba lagi."); return false; });
@@ -348,7 +357,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
   $("micSel").onchange=function(){
     if(recording||counting){ listMics(); return; }
     S.mic=this.value; save(); stopCam();
-    startCam().then(function(ok){ if(ok){ style(); apply(); updateBtn(); } });
+    setTimeout(function(){ startCam().then(function(ok){ if(ok){ style(); apply(); updateBtn(); } }); },500);
   };
   if(navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange", listMics);
   function stopCam(){
