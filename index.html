@@ -165,7 +165,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
     </div>
   </div>
 
-  <p class="hint">Nyalakan kamera agar teks tampil di atas pratinjau kamera dan video terekam langsung di sini. Mode Dibalik hanya untuk kaca teleprompter. Di iPhone, tambahkan ke Layar Utama lewat tombol Bagikan.</p>
+  <p class="hint">Nyalakan kamera agar teks tampil di atas pratinjau kamera dan video terekam langsung di sini. Mode Dibalik hanya untuk kaca teleprompter. Di iPhone, tambahkan ke Layar Utama lewat tombol Bagikan. Versi 4.</p>
 
   <div class="actions">
     <button type="button" class="btn" id="clearBtn">Kosongkan</button>
@@ -185,6 +185,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 
   <div id="controls">
     <div class="row" id="micRow" hidden>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true" style="flex:none"><path d="M12 14a3.5 3.5 0 0 0 3.5-3.5v-5a3.5 3.5 0 0 0-7 0v5A3.5 3.5 0 0 0 12 14zm6-3.5a1 1 0 0 0-2 0 4 4 0 0 1-8 0 1 1 0 0 0-2 0 6 6 0 0 0 5 5.9V19H9a1 1 0 0 0 0 2h6a1 1 0 0 0 0-2h-2v-2.6a6 6 0 0 0 5-5.9z"/></svg>
       <select id="micSel" aria-label="Pilih mikrofon"></select>
       <div id="meter" aria-label="Level suara"><i></i></div>
     </div>
@@ -322,8 +323,9 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
       var mics=ds.filter(function(d){ return d.kind==="audioinput"; });
       sel.textContent="";
       mics.forEach(function(d,i){ var o=document.createElement("option"); o.value=d.deviceId; o.textContent=d.label||("Mikrofon "+(i+1)); if(d.deviceId===cur) o.selected=true; sel.appendChild(o); });
-      $("micRow").hidden=!mics.length;
-    }).catch(function(){});
+      if(!mics.length){ var o2=document.createElement("option"); o2.textContent="Mikrofon bawaan"; sel.appendChild(o2); }
+      $("micRow").hidden=false;
+    }).catch(function(){ $("micRow").hidden=false; });
   }
   var actx=null, meterRaf=0;
   function startMeter(){
